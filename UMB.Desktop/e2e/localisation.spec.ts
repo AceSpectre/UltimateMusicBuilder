@@ -23,7 +23,7 @@ test('no raw i18n keys leak in app bar or sidebar', async () => {
 
   const bodyText = await page.locator('body').innerText()
 
-  const i18nKeyPattern = /(?:^|\s)(app\.|appBar\.|nav\.|commandPalette\.|bottomPanel\.|orderTracks\.)\w+/g
+  const i18nKeyPattern = /(?:^|\s)(app\.|appBar\.|nav\.|bottomPanel\.|orderTracks\.)\w+/g
   const leaked = bodyText.match(i18nKeyPattern)?.map((s) => s.trim()) ?? []
 
   expect(leaked, `Leaked i18n keys found in UI: ${leaked.join(', ')}`).toEqual([])

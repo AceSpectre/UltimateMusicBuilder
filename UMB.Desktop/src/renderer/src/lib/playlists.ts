@@ -39,14 +39,14 @@ export function addSong(playlist: ManagedPlaylist, bgmId: string): void {
   })
 }
 
-export function removeTrack(playlist: ManagedPlaylist, bgmId: string): void {
-  playlist.tracks = playlist.tracks.filter((t) => t.bgmId !== bgmId)
+export function removeTracks(playlist: ManagedPlaylist, bgmIds: string[]): void {
+  playlist.tracks = playlist.tracks.filter((t) => !bgmIds.includes(t.bgmId))
   ORDER_SLOTS.forEach((slot) => renumber(playlist, slot))
 }
 
-/** Puts a track in a slot (at the end) or leaves it out. */
-export function setIncluded(playlist: ManagedPlaylist, slot: number, track: PlaylistTrack, included: boolean): void {
-  track.orders[slot] = included ? slotTracks(playlist, slot).length : -1
+/** Puts tracks in a slot (at the end, in the given order) or leaves them out. */
+export function setIncluded(playlist: ManagedPlaylist, slot: number, tracks: PlaylistTrack[], included: boolean): void {
+  for (const track of tracks) track.orders[slot] = included ? slotTracks(playlist, slot).length : -1
   renumber(playlist, slot)
 }
 

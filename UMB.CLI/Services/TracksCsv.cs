@@ -1,5 +1,6 @@
 using CsvHelper;
 using CsvHelper.Configuration;
+using Sma5h.Mods.Music.Helpers;
 using Sma5h.Mods.Music.MusicMods.FolderMusicMod;
 using System;
 using System.Collections.Generic;
@@ -62,6 +63,9 @@ namespace UMB.CLI.Services
                 csv.NextRecord();
             }
         }
+
+        /// <summary>The ui_bgm id the build gives a mod song's audio file.</summary>
+        public static string ModBgmId(string filename) => MusicConstants.InternalIds.UI_BGM_ID_PREFIX + FolderMusicMod.DeriveToneId(filename);
 
         /// <summary>A row whose audio file is not in the series folder; vanilla song edits have no file.</summary>
         public static bool IsMissingFile(string seriesDir, string filename) =>

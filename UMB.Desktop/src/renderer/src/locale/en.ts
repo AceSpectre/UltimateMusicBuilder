@@ -6,7 +6,11 @@ export default {
     cancel: 'Cancel',
     save: 'Save Changes',
     saving: 'Saving…',
-    saved: 'Saved'
+    saved: 'Saved',
+    delete: 'Delete',
+    deleting: 'Deleting…',
+    deletedDataNote: 'Files are deleted, or moved to Mods/DeletedData when "Keep deleted songs and series" is on in Settings.',
+    saveBeforeDeleting: 'Save or discard your changes before deleting.'
   },
   build: {
     title: 'Build & Setup',
@@ -105,6 +109,8 @@ export default {
     smashBattleIncidenceHint: 'How often those songs are picked in Smash Battle (0-65535).',
     albumSelectionOnAllStages: 'Album selection on all stages',
     albumSelectionOnAllStagesHint: 'Lets you pick the music album (My Music) on every stage, not only the stages that allow it in the game.',
+    moveDeletedToDeletedData: 'Keep deleted songs and series',
+    moveDeletedToDeletedDataHint: 'Deleted songs and series move to Mods/DeletedData instead of being deleted.',
     applyVolumeToVanillaWarning: 'Vanilla songs are already balanced. Only change their volume if you know why.',
     resetModal: {
       title: 'Reset All Volumes?',
@@ -134,18 +140,13 @@ export default {
       'extract-icons': 'Extract Icons'
     }
   },
-  commandPalette: {
-    searchPlaceholder: 'Search actions…',
-    noResults: 'No results found.',
-    actions: 'Actions',
-    mods: 'Mods'
-  },
   bottomPanel: {
     show: 'Show panel',
     hide: 'Hide panel',
     clear: 'Clear console',
     logLines: '{count} log lines',
     console: 'Console',
+    bridge: 'bridge {status}',
     runtimeDebug: 'Runtime Debug',
     ping: 'Ping',
     noLogs: 'No log entries yet.',
@@ -168,10 +169,6 @@ export default {
       windowAck: 'window ack:',
       lastError: 'last error:'
     }
-  },
-  statusBar: {
-    bridge: 'bridge {status}',
-    palette: '^K palette'
   },
   unsaved: {
     title: 'Unsaved changes',
@@ -198,6 +195,10 @@ export default {
     customPlaylistWarning: 'Custom playlists on vanilla series are not recommended.',
     lastGameError: 'Custom series must have at least one game',
     editSongs: 'Edit songs',
+    deleteSeries: 'Delete series',
+    deleteTitle: 'Delete "{name}"?',
+    deleteBody: 'The series folder and its songs are removed from this mod, along with its place in the series order and its playlists.',
+    deleteVanillaBody: 'This mod’s changes to the series and the songs it adds are removed. The game’s own series and songs stay.',
     settingsHeading: 'Series Settings',
     settingsHint: 'Select a series to edit it.',
     fldId: 'ID',
@@ -324,7 +325,7 @@ export default {
     globalHint: 'Global dB boost, set in Settings.',
     globalCaption: 'global',
     seriesCaption: 'series',
-    trackHint: 'Track dB boost, saved to tracks.csv.',
+    trackHint: 'Track dB boost, saved to tracks.csv. Applies to every selected row (Shift or Ctrl click to select several).',
     seriesDb: 'Series dB boost',
     seriesDbHint: 'Added to every track in this series, in dB (+ or -). Default is 0 dB.',
     targetLabel: 'Target {value} LUFS',
@@ -429,7 +430,7 @@ export default {
     noSongs: 'No songs play in this order.',
     excludedHeading: 'Left out of order {order}',
     colIncidence: 'Incidence',
-    incidenceHint: 'Random-roll weight (0-65535). Higher = plays more often.',
+    incidenceHint: 'Random-roll weight (0-65535). Higher = plays more often. Applies to every selected song (Shift or Ctrl click to select several).',
     dragAria: 'Drag to reorder',
     exclude: 'Leave out of this order',
     include: 'Add to this order',
@@ -480,14 +481,16 @@ export default {
   orderTracks: {
     title: 'Manage Songs',
     applyPreset: 'Apply Preset',
-    applyPresetHint: 'Fill the selected song from the series default, a game default or a preset.',
+    deleteHint: 'Delete the selected mod songs: their rows, audio files and every playlist and pinch link to them.',
+    deleteTitle: 'Delete {count} song(s)?',
+    applyPresetHint: 'Fill the selected songs from the series default, a game default or a preset. Shift or Ctrl click rows to select several.',
     presetSeriesDefault: 'Series Default',
     overlay: 'Game Overlay',
     lockVanilla: 'Lock Vanilla',
     unlockVanilla: 'Unlock Vanilla',
     overlayHint: 'Colour songs by game. Songs hidden from the sound test are dimmed.',
     fillDefaults: 'Fill with Defaults',
-    fillDefaultsHint: 'Fill every song’s empty fields with its game default, then the series default.',
+    fillDefaultsHint: 'Fill the empty fields of the selected songs (every song when one or none is selected) with each song’s game default, then the series default.',
     loadingOrder: 'Loading songs…',
     dragAria: 'Drag to reorder',
     sortedDragHint: 'Sort by # to drag songs into a new order.',

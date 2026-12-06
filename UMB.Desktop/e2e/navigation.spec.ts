@@ -1,10 +1,10 @@
-import { test, expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { test, expect, type ElectronApplication, type Page } from '@playwright/test'
 import { createWorkspace, seedTestDataMod, launchApp, firstWindow, closeApp, type E2EWorkspace } from './e2e-utils'
 
 let ws: E2EWorkspace
 let app: ElectronApplication
 
-// App shell: nav, palette, bottom panel, theme. Runtime Debug pane is the assertion surface.
+// App shell: nav, bottom panel, theme. Runtime Debug pane is the assertion surface.
 
 // nav order — src/renderer/src/lib/actions.ts
 const NAV_ITEMS: Array<{ id: string; label: string }> = [
@@ -39,23 +39,6 @@ async function openBottomPanel(page: Page): Promise<void> {
 
 async function clickNav(page: Page, label: string): Promise<void> {
   await page.getByRole('navigation').getByText(label, { exact: true }).click()
-}
-
-/** The palette overlay, scoped so sidebar labels don't collide. */
-function paletteOf(page: Page): Locator {
-  return page
-    .locator('div.fixed.inset-0.z-50')
-    .filter({ has: page.getByPlaceholder('Search actions…') })
-}
-
-/** Opens the palette and returns [overlay, search input] with focus already inside. */
-async function openPalette(page: Page): Promise<[Locator, Locator]> {
-  await page.keyboard.press('Control+k')
-  const search = page.getByPlaceholder('Search actions…')
-  await expect(search).toBeVisible()
-  // wait for the 50ms autofocus so Escape reaches the palette
-  await expect(search).toBeFocused()
-  return [paletteOf(page), search]
 }
 
 test('bottom panel reports a healthy bridge, the workspace, and the loaded mods', async () => {
@@ -94,74 +77,6 @@ test('sidebar counts each action click', async () => {
   await expect(page.getByText(`action clicks: ${clicksBefore + 2}`)).toBeVisible()
 })
 
-test('command palette opens on Ctrl+K and closes on Escape', async () => {
-  const page = await firstWindow(app)
-
-  const [, search] = await openPalette(page)
-  await search.press('Escape')
-  await expect(search).toBeHidden()
-})
-
-test('command palette closes when the backdrop is clicked', async () => {
-  const page = await firstWindow(app)
-
-  const [palette, search] = await openPalette(page)
-  await palette.click({ position: { x: 5, y: 5 } })
-  await expect(search).toBeHidden()
-})
-
-test('command palette filters actions by the typed query', async () => {
-  const page = await firstWindow(app)
-
-  const [palette, search] = await openPalette(page)
-  await search.fill('manage')
-
-  await expect(palette.getByRole('button', { name: 'Manage Series' })).toBeVisible()
-  await expect(palette.getByRole('button', { name: 'Manage Songs' })).toBeVisible()
-  await expect(palette.getByRole('button', { name: 'Manage Playlists' })).toBeVisible()
-  await expect(palette.getByRole('button', { name: 'Build & Setup', exact: true })).toHaveCount(0)
-  await expect(palette.getByText('Mods', { exact: true })).toHaveCount(0)
-
-  await search.press('Escape')
-  await expect(search).toBeHidden()
-})
-
-test('command palette shows the empty state for a query that matches nothing', async () => {
-  const page = await firstWindow(app)
-
-  const [palette, search] = await openPalette(page)
-  await search.fill('zzzznotanaction')
-  await expect(palette.getByText('No results found.')).toBeVisible()
-
-  await search.press('Escape')
-  await expect(search).toBeHidden()
-})
-
-test('command palette selecting an action switches the view and closes', async () => {
-  const page = await firstWindow(app)
-  await openBottomPanel(page)
-  await clickNav(page, 'Build & Setup')
-
-  const [palette, search] = await openPalette(page)
-  await search.fill('extract')
-  await palette.getByRole('button', { name: 'Extract Icons' }).click()
-
-  await expect(search).toBeHidden()
-  await expect(page.getByText('active tab: extract-icons')).toBeVisible({ timeout: 8000 })
-})
-
-test('command palette lists mods and selecting one sets the active mod', async () => {
-  const page = await firstWindow(app)
-  await openBottomPanel(page)
-
-  const [palette, search] = await openPalette(page)
-  await expect(palette.getByText('Mods', { exact: true })).toBeVisible()
-  await palette.getByRole('button', { name: 'test-mod', exact: true }).click()
-
-  await expect(search).toBeHidden()
-  await expect(page.getByText('mod selections: 1 / test-mod')).toBeVisible()
-})
-
 test('bottom panel hides and re-shows from its header buttons', async () => {
   const page = await firstWindow(app)
   await openBottomPanel(page)
@@ -169,6 +84,7 @@ test('bottom panel hides and re-shows from its header buttons', async () => {
   await page.getByRole('button', { name: 'Hide panel' }).click()
   await expect(page.getByRole('button', { name: 'Show panel' })).toBeVisible()
   await expect(page.getByText('Runtime Debug')).toBeHidden()
+  await expect(page.getByText('bridge ok', { exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Show panel' }).click()
   await expect(page.getByText('Runtime Debug')).toBeVisible()
@@ -218,7 +134,7 @@ test('mod picker in the app bar lists and selects mods', async () => {
   await page.getByText('Mods/MusicMods/', { exact: true }).click()
   await expect(page.getByText('Select Mod')).toBeVisible()
 
-  await page.getByRole('button', { name: /test-mod/ }).first().click()
+  await page.getByRole('button', { name: /^test-mod/ }).click()
   await expect(page.getByText('Select Mod')).toBeHidden()
   await expect(page.getByText(/mod selections: \d+ \/ test-mod/)).toBeVisible()
 })

@@ -21,6 +21,7 @@
   import SearchableList from '$lib/components/ui/searchable-list.svelte'
   import { trackUnsaved } from '$lib/stores/unsaved.svelte'
   import { matchesSearch } from '$lib/search'
+  import { createMultiSelect } from '$lib/multi-select.svelte'
   import { inputClass } from '$lib/ui-classes'
   import {
     ORDER_SLOTS,
@@ -32,7 +33,7 @@
     playlistIdError,
     playlistIdFromName,
     playlistsToSave,
-    removeTrack,
+    removeTracks,
     resetToDefault,
     setIncluded,
     setSlotOrder,
@@ -40,7 +41,7 @@
     slotTracks,
     stagesToSave
   } from '$lib/playlists'
-  import type { ModInfo, ManagePlaylistsData, ManagedPlaylist, PlaylistKind, PlaylistTrack } from '$lib/types/electron'
+  import type { ModInfo, ManagePlaylistsData, ManagedPlaylist, ManagedStage, PlaylistKind, PlaylistTrack } from '$lib/types/electron'
 
   let { activeMod }: { activeMod: ModInfo | null } = $props()
 
@@ -51,6 +52,7 @@
     vanilla: 'managePlaylists.kindVanilla'
   }
   const iconButtonClass = 'btn-ghost-icon h-7 w-7'
+  const selectedRowClass = 'border-primary bg-accbg/40'
 
   let data = $state<ManagePlaylistsData | null>(null)
   let loading = $state(false)
@@ -66,6 +68,9 @@
   let showAddSong = $state(false)
   let addSearch = $state('')
   let creating = $state<{ name: string; id: string } | null>(null)
+  // Row actions on a selected song or stage act on every selected one.
+  const songSelection = createMultiSelect<PlaylistTrack>((t) => t.bgmId)
+  const stageSelection = createMultiSelect<ManagedStage>((s) => s.id)
 
   function snapshot(d: ManagePlaylistsData | null): string {
     return JSON.stringify([d?.playlists, d?.stages.map((s) => [s.id, s.playlistId, s.order])])
@@ -86,6 +91,11 @@
   $effect(() => {
     dndItems = selectedPlaylist ? slotTracks(selectedPlaylist, slot).map((track) => ({ id: track.bgmId, track })) : []
   })
+
+  const includedTracks = $derived(dndItems.map((i) => i.track))
+  const leftOut = $derived(selectedPlaylist ? excludedTracks(selectedPlaylist, slot) : [])
+  // Both song lists in screen order, so a Shift range can span them.
+  const slotList = $derived([...includedTracks, ...leftOut])
 
   const addablePool = $derived(
     (() => {
@@ -143,6 +153,7 @@
 
   function selectPlaylist(id: string) {
     selectedPlaylistId = id
+    songSelection.clear()
     const stage = data?.stages.find((s) => s.playlistId === id)
     slot = stage?.order ?? 0
   }
@@ -162,6 +173,14 @@
     search = ''
     selectPlaylist(creating.id)
     creating = null
+  }
+
+  function removeSongs(playlist: ManagedPlaylist, track: PlaylistTrack) {
+    removeTracks(playlist, songSelection.targets(slotList, track).filter((t) => !t.autoAdded).map((t) => t.bgmId))
+  }
+
+  function setStages(stage: ManagedStage, change: (target: ManagedStage) => void) {
+    stageSelection.targets(filteredStages, stage).forEach(change)
   }
 
   function deletePlaylist(playlist: ManagedPlaylist) {
@@ -191,7 +210,7 @@
 
 {#snippet removeButton(playlist: ManagedPlaylist, track: PlaylistTrack)}
   <button
-    onclick={() => removeTrack(playlist, track.bgmId)}
+    onclick={() => removeSongs(playlist, track)}
     disabled={track.autoAdded}
     aria-label={$_('managePlaylists.removeSong')}
     title={$_(track.autoAdded ? 'managePlaylists.autoAdded' : 'managePlaylists.removeSong')}
@@ -374,7 +393,16 @@
                   >
                     {#each dndItems as item, i (item.id)}
                       {@const song = songsById.get(item.id)}
-                      <div animate:flip={{ duration: FLIP_MS }} class="flex items-center gap-2 rounded border border-line2 bg-card px-2 py-1 transition-colors duration-100 hover:border-border" role="listitem">
+                      {@const isSelected = songSelection.has(item.track)}
+                      <!-- svelte-ignore a11y_no_noninteractive_element_interactions (mouse row selection; focusin covers the keyboard) -->
+                      <div
+                        animate:flip={{ duration: FLIP_MS }}
+                        class="flex items-center gap-2 rounded border px-2 py-1 transition-colors duration-100 {isSelected ? selectedRowClass : 'border-line2 bg-card hover:border-border'}"
+                        role="listitem"
+                        data-selected={isSelected}
+                        onmousedown={(event) => songSelection.click(event, item.track, slotList)}
+                        onfocusincapture={() => songSelection.focus(item.track)}
+                      >
                         <span class="w-6 text-right text-[11px] tabular-nums text-dim">{i + 1}</span>
                         <div use:dragHandle aria-label={$_('managePlaylists.dragAria')} class="flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded text-dim hover:bg-accent active:cursor-grabbing">
                           <GripVertical size={14} />
@@ -388,10 +416,17 @@
                         {/if}
                         <label class="flex shrink-0 items-center gap-1.5" title={$_('managePlaylists.incidenceHint')}>
                           <span class="text-[11px] text-muted-foreground">{$_('managePlaylists.colIncidence')}</span>
-                          <input type="number" min="0" max="65535" bind:value={item.track.incidences[slot]} class="{inputClass} w-[78px] tabular-nums" />
+                          <input
+                            type="number"
+                            min="0"
+                            max="65535"
+                            value={item.track.incidences[slot]}
+                            oninput={(e) => songSelection.targets(includedTracks, item.track).forEach((t) => (t.incidences[slot] = e.currentTarget.valueAsNumber))}
+                            class="{inputClass} w-[78px] tabular-nums"
+                          />
                         </label>
                         <button
-                          onclick={() => setIncluded(playlist, slot, item.track, false)}
+                          onclick={() => setIncluded(playlist, slot, songSelection.targets(includedTracks, item.track), false)}
                           aria-label={$_('managePlaylists.exclude')}
                           title={$_('managePlaylists.exclude')}
                           class={iconButtonClass}
@@ -403,14 +438,22 @@
                     {/each}
                   </div>
 
-                  {#if excludedTracks(playlist, slot).length > 0}
+                  {#if leftOut.length > 0}
                     <span class="pt-2 text-[12.5px] font-medium text-muted-foreground">{$_('managePlaylists.excludedHeading', { values: { order: slot } })}</span>
                     <div class="flex flex-col gap-0.5">
-                      {#each excludedTracks(playlist, slot) as track (track.bgmId)}
-                        <div class="flex items-center gap-2 rounded border border-dashed border-border px-2 py-1 opacity-75">
+                      {#each leftOut as track (track.bgmId)}
+                        {@const isSelected = songSelection.has(track)}
+                        <!-- svelte-ignore a11y_no_noninteractive_element_interactions (mouse row selection; focusin covers the keyboard) -->
+                        <div
+                          class="flex items-center gap-2 rounded border border-dashed px-2 py-1 opacity-75 {isSelected ? selectedRowClass : 'border-border'}"
+                          role="listitem"
+                          data-selected={isSelected}
+                          onmousedown={(event) => songSelection.click(event, track, slotList)}
+                          onfocusincapture={() => songSelection.focus(track)}
+                        >
                           <div class="min-w-0 flex-1 truncate text-[13px]">{title(track.bgmId)}</div>
                           <button
-                            onclick={() => setIncluded(playlist, slot, track, true)}
+                            onclick={() => setIncluded(playlist, slot, songSelection.targets(leftOut, track), true)}
                             aria-label={$_('managePlaylists.include')}
                             title={$_('managePlaylists.include')}
                             class={iconButtonClass}
@@ -449,18 +492,30 @@
                 <tbody>
                   {#each filteredStages as stage (stage.id)}
                     {@const changed = stage.playlistId !== stage.vanillaPlaylistId || stage.order !== stage.vanillaOrder}
-                    <tr class="border-t border-line2 transition-colors duration-100 hover:bg-accent {stage.hidden ? 'text-muted-foreground' : ''}">
+                    {@const isSelected = stageSelection.has(stage)}
+                    <tr
+                      class="border-t border-line2 transition-colors duration-100 {isSelected ? 'bg-accbg/40' : 'hover:bg-accent'} {stage.hidden ? 'text-muted-foreground' : ''}"
+                      data-selected={isSelected}
+                      onmousedown={(event) => stageSelection.click(event, stage, filteredStages)}
+                      onfocusincapture={() => stageSelection.focus(stage)}
+                    >
                       <td class="py-1.5 pr-3">{stage.name}</td>
                       <td class="py-1.5 pr-3 text-muted-foreground">{stage.seriesName}</td>
                       <td class="py-1.5 pr-3">
-                        <select bind:value={stage.playlistId} aria-label={$_('managePlaylists.colPlaylist')} class="{inputClass} max-w-[320px]">
+                        <select
+                          value={stage.playlistId}
+                          onchange={(e) => setStages(stage, (t) => (t.playlistId = e.currentTarget.value))}
+                          aria-label={$_('managePlaylists.colPlaylist')} class="{inputClass} max-w-[320px]">
                           {#each data.playlists as playlist (playlist.id)}
                             <option value={playlist.id}>{playlist.name} ({playlist.id})</option>
                           {/each}
                         </select>
                       </td>
                       <td class="py-1.5 pr-3">
-                        <select bind:value={stage.order} aria-label={$_('managePlaylists.colOrder')} class="{inputClass} w-[64px]">
+                        <select
+                          value={stage.order}
+                          onchange={(e) => setStages(stage, (t) => (t.order = Number(e.currentTarget.value)))}
+                          aria-label={$_('managePlaylists.colOrder')} class="{inputClass} w-[64px]">
                           {#each ORDER_SLOTS as s (s)}
                             <option value={s}>{s}</option>
                           {/each}
@@ -473,7 +528,7 @@
                           {/if}
                           {#if changed}
                             <button
-                              onclick={() => { stage.playlistId = stage.vanillaPlaylistId; stage.order = stage.vanillaOrder }}
+                              onclick={() => setStages(stage, (t) => { t.playlistId = t.vanillaPlaylistId; t.order = t.vanillaOrder })}
                               title={$_('managePlaylists.resetStage', { values: { playlist: playlistNames.get(stage.vanillaPlaylistId) ?? stage.vanillaPlaylistId, order: stage.vanillaOrder } })}
                               aria-label={$_('managePlaylists.resetStage', { values: { playlist: stage.vanillaPlaylistId, order: stage.vanillaOrder } })}
                               class={iconButtonClass}

@@ -6,7 +6,6 @@
   import AppBar from '$lib/components/app-bar.svelte'
   import Sidebar from '$lib/components/sidebar.svelte'
   import BottomPanel from '$lib/components/bottom-panel.svelte'
-  import CommandPalette from '$lib/components/command-palette.svelte'
   import BuildView from '$lib/components/actions/build-view.svelte'
   import OrderTracksView from '$lib/components/actions/order-tracks-view.svelte'
   import ManagePresetsView from '$lib/components/actions/manage-presets-view.svelte'
@@ -19,7 +18,6 @@
   import { logStore } from '$lib/stores/logs.svelte'
   import type { ModInfo, WindowActionResult } from '$lib/types/electron'
 
-  let commandPaletteOpen = $state(false)
   let mods = $state<ModInfo[]>([])
   let activeMod = $state<ModInfo | null>(null)
   let modsLoading = $state(false)
@@ -37,8 +35,6 @@
     lastWindowAck: 'none',
     lastError: 'none'
   })
-
-  const bridgeFailed = $derived(diagnostics.bridgeStatus === 'error' || diagnostics.bridgeStatus === 'not-ok')
 
   async function runBridgePing() {
     diagnostics.bridgeStatus = 'pinging'
@@ -135,23 +131,9 @@
     void runBridgePing()
     void loadMods()
 
-    const unsubLogs = window.electron.umb.subscribeLogs((line) => {
+    return window.electron.umb.subscribeLogs((line) => {
       logStore.push(line)
     })
-
-    function handleKeydown(e: KeyboardEvent) {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
-        e.preventDefault()
-        commandPaletteOpen = !commandPaletteOpen
-      }
-    }
-
-    window.addEventListener('keydown', handleKeydown)
-
-    return () => {
-      unsubLogs()
-      window.removeEventListener('keydown', handleKeydown)
-    }
   })
 </script>
 
@@ -191,16 +173,7 @@
         {/if}
       </main>
 
-      <BottomPanel diagnostics={diagnostics} onPingBridge={runBridgePing} />
-
-      <footer class="flex h-[22px] shrink-0 items-center gap-4 bg-sb px-3.5 text-[11px] text-sb-ink">
-        {#if activeMod}
-          <span class="font-semibold text-sb-acc">{activeMod.name}</span>
-        {/if}
-        <span class={bridgeFailed ? 'text-destructive dark:text-sb-ink' : ''}>{$_('statusBar.bridge', { values: { status: diagnostics.bridgeStatus } })}</span>
-        <span class="flex-1"></span>
-        <span>{$_('statusBar.palette')}</span>
-      </footer>
+      <BottomPanel diagnostics={diagnostics} modName={activeMod?.name ?? null} onPingBridge={runBridgePing} />
     </div>
   </div>
 </div>
@@ -236,12 +209,3 @@
     </div>
   </Modal>
 {/if}
-
-<CommandPalette
-  bind:open={commandPaletteOpen}
-  activeTab={activeTab}
-  mods={mods}
-  activeMod={activeMod}
-  onSelectAction={selectAction}
-  onSelectMod={selectMod}
-/>

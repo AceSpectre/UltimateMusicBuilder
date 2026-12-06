@@ -26,7 +26,6 @@ export default {
         accbg: token('accbg'),
         accink: token('accink'),
         sec: token('sec'),
-        sb: { DEFAULT: token('sb'), ink: token('sbink'), acc: token('sbacc') },
         warn: token('warn')
       },
       fontFamily: {

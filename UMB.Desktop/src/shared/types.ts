@@ -270,6 +270,8 @@ export interface AppSettings {
   smashBattleIncidence: number
   /** Album selection (My Music) on every stage. */
   albumSelectionOnAllStages: boolean
+  /** Deleted songs and series move to Mods/DeletedData instead of being deleted. */
+  moveDeletedToDeletedData: boolean
 }
 
 export interface MergeSeriesSource {

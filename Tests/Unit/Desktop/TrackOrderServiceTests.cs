@@ -377,5 +377,62 @@ namespace Tests.Unit.Desktop
             Assert.Equal(new[] { "Overworld", "Mine", "Airship" }, reloaded.Select(i => i.Fields.Title));
             Assert.Contains("\"ui_bgm_a01_smb_chijyou\", # vanilla", File.ReadAllText(Path.Combine(seriesPath, "song_order.toml")));
         }
+
+        // ── Delete ───────────────────────────────────────────────────────────
+
+        private string DeleteFixture(bool keep = false)
+        {
+            _ws.Options.Sma5hMusic.MoveDeletedToDeletedData = keep;
+            var dir = _ws.WriteSeries("m", "s", FullCsv, SeriesTomlWithGames + "\n[[playlists]]\nid = \"bgmx\"\nsongs = [\"a\", \"a_pinch\"]\n");
+            foreach (var file in new[] { "a.nus3audio", "a_pinch.nus3audio", "b.nus3audio" })
+                DesktopWorkspace.WriteFile(dir, file, file);
+            _service.Save(dir, PayloadFrom(_service.Load(dir)));
+            return dir;
+        }
+
+        [Fact]
+        public void Delete_RemovesTheSongEverywhereItIsReferenced()
+        {
+            var dir = DeleteFixture();
+            var pinchId = _service.Load(dir).Items[1].BgmId;
+            DesktopWorkspace.WriteFile(Path.GetDirectoryName(dir)!, "playlists.toml",
+                $"[[playlists]]\nid = \"bgmmix\"\ntracks = [\n    {{ song = \"{pinchId}\", order = 0, incidence = 100 }},\n    {{ song = \"ui_bgm_keep\", order = 1, incidence = 100 }},\n]\n");
+
+            var data = _service.Delete(dir, new() { "a_pinch.nus3audio" });
+
+            Assert.Equal(new[] { "Song A", "Song B" }, data.Items.Select(i => i.Title));
+            Assert.False(File.Exists(Path.Combine(dir, "a_pinch.nus3audio")));
+            Assert.Equal(("", ""), (data.Items[0].Fields.Info1, data.Items[0].Fields.SpecialCategory));
+            Assert.DoesNotContain(pinchId, File.ReadAllText(Path.Combine(dir, "song_order.toml")));
+            Assert.Contains("songs = [\n    \"a\"\n]", File.ReadAllText(Path.Combine(dir, "series.toml")));
+            var playlists = File.ReadAllText(Path.Combine(Path.GetDirectoryName(dir)!, "playlists.toml"));
+            Assert.DoesNotContain(pinchId, playlists);
+            Assert.Contains("ui_bgm_keep", playlists);
+        }
+
+        [Fact]
+        public void Delete_MovesAudioAndRowsToDeletedDataWhenEnabled()
+        {
+            var dir = DeleteFixture(keep: true);
+            var kept = Path.Combine(_ws.Root, "Mods", "DeletedData", "m", "s");
+            DesktopWorkspace.WriteFile(kept, "b.nus3audio", "older");
+
+            _service.Delete(dir, new() { "b.nus3audio" });
+
+            Assert.False(File.Exists(Path.Combine(dir, "b.nus3audio")));
+            Assert.Equal("b.nus3audio", File.ReadAllText(Path.Combine(kept, "b (2).nus3audio")));
+            Assert.Contains("b (2).nus3audio,g2,Song B", File.ReadAllText(Path.Combine(kept, "tracks.csv")));
+        }
+
+        [Fact]
+        public void Delete_SkipsVanillaRowsAndRejectsNothingToDelete()
+        {
+            var dir = _ws.WriteSeries("m", "s", "filename,title\nui_bgm_vanilla,Vanilla\n");
+
+            var error = Assert.Throws<DesktopApiException>(() => _service.Delete(dir, new() { "ui_bgm_vanilla", "missing.flac" }));
+
+            Assert.Equal("No songs to delete.", error.Message);
+            Assert.Single(_service.Load(dir).Items);
+        }
     }
 }

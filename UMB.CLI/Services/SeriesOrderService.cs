@@ -4,6 +4,7 @@ using UMB.CLI.Desktop;
 using UMB.CLI.Views;
 using Sma5h.Mods.Music;
 using Sma5h.Mods.Music.Helpers;
+using Sma5h.Mods.Music.MusicMods.FolderMusicMod;
 using Spectre.Console;
 using System;
 using System.Collections.Generic;
@@ -256,6 +257,37 @@ namespace UMB.CLI.Services
             return Load(resolvedModPath);
         }
 
+        /// <summary>
+        /// Deletes a series folder, or moves it to DeletedData, then drops it from series-order.toml and playlists.toml
+        /// (its series flags and its songs).
+        /// </summary>
+        public SeriesOrderData Delete(string seriesPath)
+        {
+            var dir = ModPaths.ResolveUnderMods(_musicConfig, seriesPath, "Invalid series path.");
+            var modDir = Path.GetDirectoryName(dir)!;
+            if (!ModPaths.IsUnderMods(_musicConfig, modDir))
+                throw new DesktopApiException("Invalid series path.");
+
+            var tomlPath = Path.Combine(dir, MusicConstants.MusicModFiles.FOLDER_MOD_SERIES_TOML_FILE);
+            var seriesId = (File.Exists(tomlPath) ? SeriesToml.ReadHeader(File.ReadAllText(tomlPath)).Id : null) ?? Path.GetFileName(dir);
+            var songIds = TracksCsv.ReadLenient(Path.Combine(dir, MusicConstants.MusicModFiles.FOLDER_MOD_TRACKS_CSV_FILE))
+                .Select(r => r.Get("filename"))
+                .Where(f => f.Length > 0 && !FolderMusicMod.IsVanillaBgmId(f))
+                .Select(TracksCsv.ModBgmId)
+                .ToHashSet();
+
+            DeletedData.Remove(_musicConfig, dir);
+
+            var order = SeriesToml.ReadIdList(SeriesOrderPath(modDir));
+            if (order.Remove(seriesId))
+                WriteSeriesOrder(modDir, order);
+            PlaylistsToml.RemoveSeries(modDir, seriesId, GamePlaylistIds());
+            PlaylistsToml.PruneSongs(modDir, song => !songIds.Contains(song), apply: true);
+
+            _logger.LogInformation("Deleted series {SeriesId} from {ModPath}.", seriesId, modDir);
+            return Load(modDir);
+        }
+
         /// <summary>Creates a series folder: series.toml and a header-only tracks.csv.</summary>
         private static void WriteNewSeries(string seriesDir, string seriesId, SeriesFields fields, bool existingSeries)
         {
@@ -350,8 +382,9 @@ namespace UMB.CLI.Services
 
         /// <summary>A series' playlist lives in playlists.toml, flagged with the series (see <see cref="PlaylistsToml.SetSeriesPlaylist"/>).</summary>
         private void SetSeriesPlaylist(string modPath, string seriesId, SeriesFields fields) =>
-            PlaylistsToml.SetSeriesPlaylist(modPath, seriesId, fields.SeriesPlaylist, fields.Name,
-                _catalog.Get()?.Playlists.Select(p => p.Id).ToHashSet() ?? new HashSet<string>());
+            PlaylistsToml.SetSeriesPlaylist(modPath, seriesId, fields.SeriesPlaylist, fields.Name, GamePlaylistIds());
+
+        private HashSet<string> GamePlaylistIds() => _catalog.Get()?.Playlists.Select(p => p.Id).ToHashSet() ?? new HashSet<string>();
 
         private static string SeriesOrderPath(string modPath) =>
             Path.Combine(modPath, MusicConstants.MusicModFiles.FOLDER_MOD_SERIES_ORDER_TOML_FILE);

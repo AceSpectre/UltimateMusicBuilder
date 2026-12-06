@@ -7,13 +7,14 @@
     value = $bindable(),
     games,
     label,
-    emptyLabel
-  }: { value: string; games: SeriesGame[]; label: string; emptyLabel?: string } = $props()
+    emptyLabel,
+    onchange
+  }: { value: string; games: SeriesGame[]; label: string; emptyLabel?: string; onchange?: (value: string) => void } = $props()
 
   const showValue = $derived(!games.some((g) => g.id === value) && !(emptyLabel !== undefined && value === ''))
 </script>
 
-<select class={inputClass} bind:value aria-label={label}>
+<select class={inputClass} bind:value aria-label={label} onchange={(e) => onchange?.(e.currentTarget.value)}>
   {#if emptyLabel !== undefined}
     <option value="">{emptyLabel}</option>
   {/if}

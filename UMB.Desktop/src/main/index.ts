@@ -137,6 +137,11 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC.SAVE_TRACK_ORDER, (_event, seriesPath: string, items: SaveTrackItem[]) =>
     api('track-order-save', { seriesPath, items }))
 
+  ipcMain.handle(IPC.DELETE_TRACKS, (_event, seriesPath: string, filenames: string[]) =>
+    api('track-delete', { seriesPath, filenames }))
+
+  ipcMain.handle(IPC.DELETE_SERIES, (_event, seriesPath: string) => api('series-delete', { seriesPath }))
+
   ipcMain.handle(IPC.SAVE_SONG_PRESETS, (_event, seriesPath: string, presets: SongPresets) =>
     api('song-presets-save', { seriesPath, presets }))
 

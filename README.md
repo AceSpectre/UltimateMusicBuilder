@@ -88,8 +88,10 @@ Every action below is reachable interactively through the terminal menu or direc
 * **Merge** (`merge`) - combines two or more UMB mods into a single output mod, preserving series toml metadata from the priority mod.
 * **Extract Icons** (`extract-icons`) - pulls series icons out of an already-built Sma5h mod's BNTX files.
 * **Cleanup** (`cleanup`) - removes `tracks.csv` rows that point at deleted files, prunes dead filenames out of `[[playlists]] songs` array, and drops `playlists.toml` songs that are neither vanilla nor in the mod (needs the game files). Safe to run any time.
-* **Order Series** (`order-series`) - drag-and-drop reorder for the custom-series display order across a mod. Writes `series-order.toml` at mod root. The desktop app also lists every vanilla series: editing one (games, song defaults, icon) adds it to the mod as an `existing-series` folder.
-* **Order Tracks** (`order-tracks`) - drag-and-drop reorder for tracks within series. In `existing-series` folders vanilla songs are editable rows too, and can be interleaved with mod songs.
+* **Order Series** (`order-series`) - drag-and-drop reorder for the custom-series display order across a mod. Writes `series-order.toml` at mod root. The desktop app also lists every vanilla series: editing one (games, song defaults, icon) adds it to the mod as an `existing-series` folder. A series can be deleted from its settings panel, which also drops it from `series-order.toml` and `playlists.toml`.
+* **Order Tracks** (`order-tracks`) - drag-and-drop reorder for tracks within series. In `existing-series` folders vanilla songs are editable rows too, and can be interleaved with mod songs. The desktop app can delete selected mod songs (row, audio file, pinch links and playlist entries).
+
+Deleted songs and series are removed from disk unless `MoveDeletedToDeletedData` is on (desktop General settings, default off); then they move to `Mods/DeletedData/<mod>/<series>/`, with a `tracks.csv` holding the deleted songs' rows.
 * **Config Volume** (`config-volume`) - preview tracks at their post-build loudness (after LUFS normalization) and set the series and per-track dB boosts. Vanilla songs take manual track boosts only.
 * **Dump Stages** (`dump-stages`) - diagnostic. Loads vanilla state and prints every stage's `UiStageId` / `UiSeriesId` / `BgmSetId`, then writes `stages_dump.csv`, for debug purposes.
 

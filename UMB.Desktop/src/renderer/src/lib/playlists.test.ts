@@ -10,7 +10,7 @@ import {
   playlistDefaults,
   resetToDefault,
   playlistsToSave,
-  removeTrack,
+  removeTracks,
   setIncluded,
   setSlotOrder,
   silentStages,
@@ -86,18 +86,37 @@ describe('slots', () => {
 
   it('removes a track and closes the gap in every slot', () => {
     const p = playlist()
-    removeTrack(p, 'a')
+    removeTracks(p, ['a'])
+
+    expect(p.tracks).toEqual([{ bgmId: 'b', orders: all(0), incidences: all(100) }])
+  })
+
+  it('removes several selected tracks at once', () => {
+    const p = playlist()
+    addSong(p, 'c')
+    removeTracks(p, ['a', 'c'])
 
     expect(p.tracks).toEqual([{ bgmId: 'b', orders: all(0), incidences: all(100) }])
   })
 
   it('leaves a track out of a slot and puts it back at the end', () => {
     const p = playlist()
-    setIncluded(p, 7, p.tracks[0], false)
+    setIncluded(p, 7, [p.tracks[0]], false)
     expect(p.tracks.map((t) => t.orders[7])).toEqual([-1, 0])
 
-    setIncluded(p, 7, p.tracks[0], true)
+    setIncluded(p, 7, [p.tracks[0]], true)
     expect(ids(slotTracks(p, 7))).toEqual(['b', 'a'])
+  })
+
+  it('leaves several selected tracks out and puts them back in the given order', () => {
+    const p = playlist()
+    addSong(p, 'c')
+    setIncluded(p, 3, [p.tracks[0], p.tracks[2]], false)
+    expect(p.tracks.map((t) => t.orders[3])).toEqual([-1, 0, -1])
+
+    setIncluded(p, 3, [p.tracks[2], p.tracks[0]], true)
+    expect(ids(slotTracks(p, 3))).toEqual(['b', 'c', 'a'])
+    expect(ids(slotTracks(p, 4))).toEqual(['a', 'b', 'c'])
   })
 })
 

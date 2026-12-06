@@ -114,7 +114,7 @@ namespace UMB.CLI.Services
         /// Drops `songs = [ ... ]` entries in series.toml whose stem is not in <paramref name="validStems"/>, so users can
         /// list either "Destroyer" or "Destroyer.nus3audio". Wildcard (`songs = "*"`) is left untouched. Returns the dropped entries.
         /// </summary>
-        private static List<string> PruneDeadSongRefsInToml(string tomlPath, HashSet<string> validStems, bool apply)
+        internal static List<string> PruneDeadSongRefsInToml(string tomlPath, HashSet<string> validStems, bool apply)
         {
             var text = File.ReadAllText(tomlPath);
             var arrayPattern = new Regex(@"songs\s*=\s*\[(?<body>[^\]]*)\]", RegexOptions.Singleline);

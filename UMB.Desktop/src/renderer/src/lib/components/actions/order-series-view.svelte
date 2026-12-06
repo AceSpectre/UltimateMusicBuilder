@@ -7,6 +7,7 @@
   import Plus from '@lucide/svelte/icons/plus'
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
   import Settings2 from '@lucide/svelte/icons/settings-2'
+  import Trash2 from '@lucide/svelte/icons/trash-2'
   import Upload from '@lucide/svelte/icons/upload'
   import Volume2 from '@lucide/svelte/icons/volume-2'
   import X from '@lucide/svelte/icons/x'
@@ -19,6 +20,7 @@
   import IconButton from '$lib/components/ui/icon-button.svelte'
   import SaveButton from '$lib/components/ui/save-button.svelte'
   import Modal from '$lib/components/ui/modal.svelte'
+  import ConfirmDeleteModal from '$lib/components/ui/confirm-delete-modal.svelte'
   import { modsStore } from '$lib/stores/mods.svelte'
   import { formatDb } from '$lib/volume'
   import type { ModInfo, SeriesOrderData, SeriesOrderItem } from '$lib/types/electron'
@@ -112,6 +114,8 @@
   let nsIconDataUrl = $state<string | null>(null)
 
   let panelIconBusy = $state(false)
+  let confirmDelete = $state(false)
+  let deleting = $state(false)
   let panelError = $state<string | null>(null)
 
   function readPngDataUrl(file: File): Promise<string> {
@@ -225,6 +229,23 @@
       nsError = error instanceof Error ? error.message : String(error)
     } finally {
       nsCreating = false
+    }
+  }
+
+  async function handleDelete() {
+    if (!selectedItem) return
+    const path = selectedItem.seriesPath
+    deleting = true
+    try {
+      orderData = await window.electron.umb.deleteSeries(path)
+      baselineSnapshot = snapshot([...orderData.items, ...orderData.vanillaItems])
+      selectedItemId = null
+      if (modsStore.activeSeriesPath === path) modsStore.activeSeriesPath = null
+    } catch (error) {
+      panelError = error instanceof Error ? error.message : String(error)
+    } finally {
+      deleting = false
+      confirmDelete = false
     }
   }
 
@@ -517,6 +538,18 @@
               <ArrowUpDown size={14} />
               {$_('orderSeries.editSongs')}
             </button>
+
+            {#if selectedItem.seriesPath}
+              <button
+                onclick={() => (confirmDelete = true)}
+                disabled={isDirty}
+                title={isDirty ? $_('common.saveBeforeDeleting') : ''}
+                class="btn hover:text-destructive"
+              >
+                <Trash2 size={14} />
+                {$_('orderSeries.deleteSeries')}
+              </button>
+            {/if}
           </div>
         {:else}
           {@const f = selectedItem.fields}
@@ -719,4 +752,15 @@
         </button>
       {/snippet}
   </Modal>
+{/if}
+
+{#if confirmDelete && selectedItem}
+  <ConfirmDeleteModal
+    title={$_('orderSeries.deleteTitle', { values: { name: selectedItem.fields.name } })}
+    {deleting}
+    onConfirm={handleDelete}
+    onCancel={() => (confirmDelete = false)}
+  >
+    <p class="text-[12.5px]">{$_(selectedItem.isVanilla ? 'orderSeries.deleteVanillaBody' : 'orderSeries.deleteBody')}</p>
+  </ConfirmDeleteModal>
 {/if}
