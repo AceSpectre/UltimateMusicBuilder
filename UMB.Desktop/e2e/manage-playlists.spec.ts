@@ -97,6 +97,40 @@ test('UI: create a playlist, add a song, give it to a stage and save to playlist
   expect(data.stages.find((s) => s.id === 'ui_stage_battle_field')?.playlistId).toBe('bgmeemix')
 })
 
+test('UI: row actions on selected songs and stages apply to the whole selection', async () => {
+  const page = await firstWindow(app)
+  await page.getByRole('button', { name: 'Reload' }).click()
+
+  await page.getByRole('tab', { name: 'Playlists' }).click()
+  await page.getByPlaceholder('Search playlists…').fill('bgmmario')
+  const songs = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Leave out of this order' }) })
+  const leftOut = page.getByRole('button', { name: 'Add to this order' })
+  const [total, leftOutBefore] = [await songs.count(), await leftOut.count()]
+  await songs.nth(0).locator('span').first().click()
+  await songs.nth(1).locator('span').first().click({ modifiers: ['Shift'] })
+  await songs.nth(0).getByRole('button', { name: 'Leave out of this order' }).click()
+  await expect(songs).toHaveCount(total - 2)
+  await expect(leftOut).toHaveCount(leftOutBefore + 2)
+
+  await page.getByRole('tab', { name: 'Stages' }).click()
+  await page.getByPlaceholder('Search stages…').fill('battle')
+  const playlistCombo = { name: 'Playlist', exact: true }
+  const stages = page.getByRole('row').filter({ has: page.getByRole('combobox', playlistCombo) })
+  const playlistOf = (row: number) => stages.nth(row).getByRole('combobox', playlistCombo)
+  await stages.nth(0).getByRole('cell').first().click()
+  await stages.nth(2).getByRole('cell').first().click({ modifiers: ['ControlOrMeta'] })
+  await playlistOf(0).selectOption('bgmmario')
+  await expect(playlistOf(0)).toHaveValue('bgmmario')
+  await expect(playlistOf(2)).toHaveValue('bgmmario')
+  await expect(playlistOf(1)).not.toHaveValue('bgmmario')
+
+  await stages.nth(2).getByRole('button', { name: /Back to the game playlist/ }).click()
+  await expect(playlistOf(0)).not.toHaveValue('bgmmario')
+  await expect(playlistOf(2)).not.toHaveValue('bgmmario')
+
+  await page.getByRole('button', { name: 'Reload' }).click()
+})
+
 test('UI: locked vanilla songs in Manage Songs still show their values', async () => {
   const page = await firstWindow(app)
   await page.getByText('Manage Songs').first().click()

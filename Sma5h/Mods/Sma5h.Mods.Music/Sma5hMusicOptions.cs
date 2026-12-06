@@ -25,6 +25,8 @@ namespace Sma5h.Mods.Music
             public ushort SmashBattleIncidence { get; set; }
             /// <summary>Turns on album selection (My Music) on every stage.</summary>
             public bool EnableAlbumSelectionOnAllStages { get; set; } = true;
+            /// <summary>Songs and series deleted in the desktop app move to Mods/DeletedData instead of being deleted.</summary>
+            public bool MoveDeletedToDeletedData { get; set; }
             public LufsNormalizationOptions LufsNormalization { get; set; } = new();
         }
 

@@ -44,10 +44,12 @@ namespace UMB.CLI.Desktop
                 ["series-order-save"] = In<SaveSeriesOrderInput>(i => Get<SeriesOrderService>().Save(i.ModPath, i.Items)),
                 ["series-create"] = In<CreateSeriesRequest>(i => Get<SeriesOrderService>().Create(i.ModPath, i.Input)),
                 ["series-set-icon"] = In<SetSeriesIconInput>(i => Get<SeriesOrderService>().SetIcon(i.ModPath, i.SeriesId, i.IconDataUrl)),
+                ["series-delete"] = In<SeriesPathInput>(i => Get<SeriesOrderService>().Delete(i.SeriesPath)),
                 ["series-ensure-vanilla"] = In<SeriesIdInput>(i => Get<SeriesOrderService>().EnsureVanillaSeries(i.ModPath, i.SeriesId)),
 
                 ["track-order-load"] = In<SeriesPathInput>(i => Get<TrackOrderService>().Load(i.SeriesPath)),
                 ["track-order-save"] = In<SaveTrackOrderInput>(i => Get<TrackOrderService>().Save(i.SeriesPath, i.Items)),
+                ["track-delete"] = In<DeleteTracksInput>(i => Get<TrackOrderService>().Delete(i.SeriesPath, i.Filenames)),
                 ["song-presets-save"] = In<SavePresetsInput>(i => Get<TrackOrderService>().SavePresets(i.SeriesPath, i.Presets)),
 
                 ["merge-analyze"] = In<MergeInput>(i => Get<MergeService>().Analyze(i.ModPaths)),
@@ -114,6 +116,7 @@ namespace UMB.CLI.Desktop
         private record SetSeriesIconInput(string ModPath, string SeriesId, string IconDataUrl);
         private record SeriesIdInput(string ModPath, string SeriesId);
         private record SaveTrackOrderInput(string SeriesPath, List<SaveTrackItem> Items);
+        private record DeleteTracksInput(string SeriesPath, List<string> Filenames);
         private record SavePresetsInput(string SeriesPath, SongPresets Presets);
         private record MergeInput(List<string> ModPaths, string OutputName, string PriorityModPath);
         private record ExtractIconsInput(string CompiledModPath, string ModPath, string Mode);

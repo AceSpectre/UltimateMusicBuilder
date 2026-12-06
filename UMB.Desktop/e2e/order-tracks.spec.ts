@@ -1,5 +1,5 @@
 import { test, expect, type ElectronApplication } from '@playwright/test'
-import { readFileSync, writeFileSync } from 'fs'
+import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { createWorkspace, seedTestDataMod, launchApp, firstWindow, closeApp, type E2EWorkspace } from './e2e-utils'
 
@@ -133,4 +133,59 @@ test('UI: switching series with unsaved changes asks first', async () => {
   await page.getByRole('button', { name: 'No, discard changes' }).click()
   await expect(page.getByRole('heading', { name: 'Unsaved changes' })).toBeHidden()
   expect(readFileSync(join(devPath(), 'tracks.csv'), 'utf8')).not.toContain('Unsaved Title')
+})
+
+test('UI: Shift selects a range, Ctrl toggles rows, and an edit applies to every selected song', async () => {
+  const page = await firstWindow(app)
+  await page.getByText('Manage Songs').first().click()
+  await page.getByRole('button', { name: 'dev' }).first().click()
+
+  const rows = page.getByRole('listitem').filter({ has: page.getByLabel('Author') })
+  const pick = (i: number, modifiers: ('Shift' | 'ControlOrMeta')[] = []) => rows.nth(i).locator('span').first().click({ modifiers })
+  const selected = async () => {
+    const flags = await rows.evaluateAll((els) => els.map((el) => el.getAttribute('data-selected') === 'true'))
+    return flags.flatMap((on, i) => (on ? [i] : []))
+  }
+
+  await pick(0)
+  await pick(3, ['Shift'])
+  expect(await selected()).toEqual([0, 1, 2, 3])
+
+  await pick(5, ['ControlOrMeta'])
+  await pick(1, ['ControlOrMeta'])
+  expect(await selected()).toEqual([0, 2, 3, 5])
+  await expect(page.getByRole('button', { name: 'Apply Preset (4)' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Fill with Defaults (4)' })).toBeEnabled()
+
+  const authorBefore = await rows.nth(1).getByLabel('Author').inputValue()
+  await rows.nth(0).getByLabel('Author').fill('Bulk Author')
+  for (const i of [0, 2, 3, 5]) await expect(rows.nth(i).getByLabel('Author')).toHaveValue('Bulk Author')
+  await expect(rows.nth(1).getByLabel('Author')).toHaveValue(authorBefore)
+
+  await pick(4)
+  expect(await selected()).toEqual([4])
+
+  await page.getByRole('button', { name: 'mario' }).first().click()
+  await page.getByRole('button', { name: 'No, discard changes' }).click()
+})
+
+test('UI: deleting selected songs removes their rows and audio files', async () => {
+  const page = await firstWindow(app)
+  const before = await page.evaluate((sp) => window.electron.umb.loadTrackOrder(sp), devPath())
+  const [first, second] = before.items
+  await page.getByText('Manage Songs').first().click()
+  await page.getByRole('button', { name: 'dev' }).first().click()
+
+  const rows = page.getByRole('listitem').filter({ has: page.getByLabel('Author') })
+  await rows.nth(0).locator('span').first().click()
+  await rows.nth(1).locator('span').first().click({ modifiers: ['Shift'] })
+  await page.getByRole('button', { name: 'Delete (2)' }).click()
+  await page.locator('div.fixed.z-50').getByRole('button', { name: 'Delete', exact: true }).click()
+
+  await expect(rows).toHaveCount(before.items.length - 2)
+  const csv = readFileSync(join(devPath(), 'tracks.csv'), 'utf8')
+  for (const item of [first, second]) {
+    expect(csv).not.toContain(item.filename)
+    expect(existsSync(join(devPath(), item.filename))).toBe(false)
+  }
 })

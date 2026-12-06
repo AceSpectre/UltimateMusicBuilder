@@ -25,11 +25,15 @@
 
   let {
     diagnostics,
+    modName,
     onPingBridge
   }: {
     diagnostics: DiagnosticsState
+    modName: string | null
     onPingBridge: () => void | Promise<void>
   } = $props()
+
+  const bridgeFailed = $derived(diagnostics.bridgeStatus === 'error' || diagnostics.bridgeStatus === 'not-ok')
 
   let scrollContainer: HTMLDivElement | undefined = $state()
   let autoScroll = $state(true)
@@ -137,6 +141,10 @@
         {$_('bottomPanel.show')}
       </button>
     {/if}
+    {#if modName}
+      <span class="font-semibold text-foreground">{modName}</span>
+    {/if}
+    <span class={bridgeFailed ? 'text-destructive' : ''}>{$_('bottomPanel.bridge', { values: { status: diagnostics.bridgeStatus } })}</span>
   </div>
 
   {#if logStore.drawerOpen}

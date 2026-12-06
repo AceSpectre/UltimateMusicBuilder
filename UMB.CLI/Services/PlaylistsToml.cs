@@ -118,6 +118,19 @@ namespace UMB.CLI.Services
             Write(modPath, file);
         }
 
+        /// <summary>Drops a deleted series' flags, the flag-only playlists it leaves without a series, and the stages playing those.</summary>
+        public static void RemoveSeries(string modPath, string seriesId, ISet<string> gamePlaylists)
+        {
+            var file = Read(modPath);
+            var flagged = file.Playlists.Where(p => p.Series.Contains(seriesId)).ToList();
+            if (flagged.Count == 0) return;
+            flagged.ForEach(p => p.Series.RemoveAll(s => s == seriesId));
+            var gone = file.Playlists.Where(p => p.Tracks == null && p.Series.Count == 0).Select(p => p.Id).ToHashSet();
+            file.Playlists.RemoveAll(p => gone.Contains(p.Id));
+            file.Stages.RemoveAll(s => gone.Contains(s.Playlist) && !gamePlaylists.Contains(s.Playlist));
+            Write(modPath, file);
+        }
+
         /// <summary>
         /// The playlist tracks whose song is not kept, with their playlist id; with apply, drops them and leaves the rest
         /// of the file as written.

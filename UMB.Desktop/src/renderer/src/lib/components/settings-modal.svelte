@@ -18,6 +18,7 @@
   let addModSongsToSmashBattle = $state(true)
   let smashBattleIncidence = $state(0)
   let albumSelectionOnAllStages = $state(true)
+  let moveDeletedToDeletedData = $state(false)
   let tab = $state<'general' | 'experimental'>('general')
   let saveState = $state<'idle' | 'saving' | 'saved'>('idle')
   let loaded = $state(false)
@@ -33,6 +34,7 @@
         addModSongsToSmashBattle = s.addModSongsToSmashBattle
         smashBattleIncidence = s.smashBattleIncidence
         albumSelectionOnAllStages = s.albumSelectionOnAllStages
+        moveDeletedToDeletedData = s.moveDeletedToDeletedData
         loaded = true
       })
     }
@@ -53,7 +55,8 @@
       applyVolumeToVanilla,
       addModSongsToSmashBattle,
       smashBattleIncidence: clampIncidence(smashBattleIncidence),
-      albumSelectionOnAllStages
+      albumSelectionOnAllStages,
+      moveDeletedToDeletedData
     }
   }
 
@@ -188,6 +191,10 @@
               <p class="text-[11.5px] text-muted-foreground">{$_('settings.smashBattleIncidenceHint')}</p>
             </div>
             {@render toggle('album-selection', 'settings.albumSelectionOnAllStages', 'settings.albumSelectionOnAllStagesHint', albumSelectionOnAllStages, (v) => (albumSelectionOnAllStages = v))}
+          </div>
+
+          <div class="border-t border-line2 pt-4">
+            {@render toggle('keep-deleted', 'settings.moveDeletedToDeletedData', 'settings.moveDeletedToDeletedDataHint', moveDeletedToDeletedData, (v) => (moveDeletedToDeletedData = v))}
           </div>
         </div>
       {:else}

@@ -7,6 +7,7 @@
   import Music4 from '@lucide/svelte/icons/music-4'
   import ListChecks from '@lucide/svelte/icons/list-checks'
   import Palette from '@lucide/svelte/icons/palette'
+  import Trash2 from '@lucide/svelte/icons/trash-2'
   import Wand2 from '@lucide/svelte/icons/wand-2'
   import { DropdownMenu } from 'bits-ui'
   import { _ } from 'svelte-i18n'
@@ -14,7 +15,10 @@
   import { dragHandleZone, dragHandle, type DndEvent } from 'svelte-dnd-action'
   import { modsStore } from '$lib/stores/mods.svelte'
   import { guardLeave, trackUnsaved } from '$lib/stores/unsaved.svelte'
+  import { logStore } from '$lib/stores/logs.svelte'
+  import Modal from '$lib/components/ui/modal.svelte'
   import { createSeriesSelection } from '$lib/series-selection.svelte'
+  import { createMultiSelect } from '$lib/multi-select.svelte'
   import ActionHeader from '$lib/components/ui/action-header.svelte'
   import EmptyState from '$lib/components/ui/empty-state.svelte'
   import MissingFileNote from '$lib/components/ui/missing-file-note.svelte'
@@ -25,7 +29,7 @@
   import { nextSort, sortBy, type SortKey, type SortState } from '$lib/table-sort'
   import { RECORD_OPTIONS, applyChoice, missingDefaults, presetChoices, type PresetChoice } from '$lib/presets'
   import { inputClass, textareaClass } from '$lib/ui-classes'
-  import type { ModInfo, TrackOrderData, TrackOrderItem } from '$lib/types/electron'
+  import type { ModInfo, TrackFields, TrackOrderData, TrackOrderItem } from '$lib/types/electron'
 
   const FLIP_MS = 180
   const PINCH_CATEGORY = 'sf_situationlink'
@@ -47,13 +51,13 @@
 
   let { activeMod }: { activeMod: ModInfo | null } = $props()
 
-  const selection = createSeriesSelection(() => activeMod)
+  const seriesSelection = createSeriesSelection(() => activeMod)
   let orderData = $state<TrackOrderData | null>(null)
   let dndItems = $state<TrackOrderItem[]>([])
   let orderLoading = $state(false)
   let saveState = $state<'idle' | 'saving' | 'saved'>('idle')
   let baselineSnapshot = $state('')
-  let selectedItemId = $state<string | null>(null)
+  const selection = createMultiSelect<TrackOrderItem>((item) => item.id)
   let overlayOn = $state(false)
   // Locked vanilla songs are read-only and keep their place, as before they were editable.
   let vanillaLocked = $state(true)
@@ -160,28 +164,52 @@
   const gameIds = $derived(seriesGameIds(orderData?.games ?? [], dndItems))
   const legend = $derived(overlayOn ? overlayLegend(gameIds, gameName) : [])
 
-  const selectedItem = $derived(dndItems.find((item) => item.id === selectedItemId) ?? null)
+  // Rows that can be selected, in display order so Shift ranges follow what is on screen.
+  const editableItems = $derived(displayItems.filter((item) => item.fields && !isReadOnly(item)))
+  const selectedItems = $derived(selection.selected(editableItems))
+  const countLabel = $derived(selectedItems.length > 1 ? ` (${selectedItems.length})` : '')
+  // Vanilla rows only edit a game song, so only mod songs can be deleted.
+  const deletable = $derived(selectedItems.filter((item) => !item.isVanilla && item.filename))
+  let confirmDelete = $state(false)
+  let deleting = $state(false)
 
   const choices = $derived(
-    orderData && selectedItem?.fields ? presetChoices(orderData.presets, orderData.games, selectedItem.fields.game) : []
+    orderData && selectedItems[0]?.fields ? presetChoices(orderData.presets, orderData.games, selectedItems[0].fields.game) : []
   )
 
   function applyPreset(choice: PresetChoice) {
-    if (!orderData || !selectedItem?.fields) {
-      return
+    if (!orderData) return
+    for (const item of selectedItems) {
+      Object.assign(item.fields!, applyChoice(orderData.presets, item.fields!.game, choice))
     }
-    Object.assign(selectedItem.fields, applyChoice(orderData.presets, selectedItem.fields.game, choice))
   }
 
-  // Fills only the fields each song leaves empty.
+  // Fills only the fields each song leaves empty: the selected songs when several are, else every song.
   function fillDefaults() {
-    if (!orderData) {
-      return
+    if (!orderData) return
+    for (const item of selectedItems.length > 1 ? selectedItems : dndItems) {
+      if (item.fields) Object.assign(item.fields, missingDefaults(orderData.presets, item.fields))
     }
-    for (const item of dndItems) {
-      if (!item.fields) continue
-      Object.assign(item.fields, missingDefaults(orderData.presets, item.fields))
+  }
+
+  async function handleDelete() {
+    if (!modsStore.activeSeriesPath) return
+    deleting = true
+    try {
+      orderData = await window.electron.umb.deleteTracks(modsStore.activeSeriesPath, deletable.map((item) => item.filename))
+      baselineSnapshot = snapshot(orderData.items)
+      selection.clear()
+    } catch (error) {
+      logStore.log('error', `Delete failed: ${error instanceof Error ? error.message : String(error)}`)
+    } finally {
+      deleting = false
+      confirmDelete = false
     }
+  }
+
+  // An edit to a selected row applies to every selected row.
+  function setField(item: TrackOrderItem, key: keyof TrackFields, value: string) {
+    for (const target of selection.targets(editableItems, item)) target.fields![key] = value
   }
 
   $effect(() => {
@@ -213,7 +241,7 @@
 
     orderLoading = true
     saveState = 'idle'
-    selectedItemId = null
+    selection.clear()
     try {
       orderData = await window.electron.umb.loadTrackOrder(seriesPath)
       baselineSnapshot = snapshot(orderData.items)
@@ -227,7 +255,7 @@
   }
 
   function handleReload() {
-    void selection.reload()
+    void seriesSelection.reload()
     void loadOrderData(modsStore.activeSeriesPath)
   }
 
@@ -268,15 +296,15 @@
   <div class="flex h-full min-h-0">
     <SeriesPicker
       {activeMod}
-      series={selection.series}
-      loading={selection.loading}
+      series={seriesSelection.series}
+      loading={seriesSelection.loading}
       activePath={modsStore.activeSeriesPath}
       onSelect={requestSelectSeries}
       onReload={handleReload}
     />
 
     <section class="surface-grain flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card">
-      <ActionHeader title={$_('orderTracks.title')} subtitle={orderData?.seriesName ?? selection.selected?.name ?? ''}>
+      <ActionHeader title={$_('orderTracks.title')} subtitle={orderData?.seriesName ?? seriesSelection.selected?.name ?? ''}>
           <button
             onclick={() => (overlayOn = !overlayOn)}
             class="btn {overlayOn ? 'border-transparent bg-accbg text-accink' : ''}"
@@ -305,13 +333,13 @@
             title={$_('orderTracks.fillDefaultsHint')}
           >
             <ListChecks size={14} />
-            {$_('orderTracks.fillDefaults')}
+            {$_('orderTracks.fillDefaults')}{countLabel}
           </button>
 
           <DropdownMenu.Root>
-            <DropdownMenu.Trigger class="btn" disabled={!selectedItem?.fields} title={$_('orderTracks.applyPresetHint')}>
+            <DropdownMenu.Trigger class="btn" disabled={selectedItems.length === 0} title={$_('orderTracks.applyPresetHint')}>
               <Wand2 size={14} />
-              {$_('orderTracks.applyPreset')}
+              {$_('orderTracks.applyPreset')}{countLabel}
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
               <DropdownMenu.Content align="end" sideOffset={4} class="shadow-overlay z-50 min-w-[160px] rounded border border-border bg-popover p-1 text-[12.5px]">
@@ -329,6 +357,16 @@
               </DropdownMenu.Content>
             </DropdownMenu.Portal>
           </DropdownMenu.Root>
+
+          <button
+            onclick={() => (confirmDelete = true)}
+            class="btn hover:text-destructive"
+            disabled={deletable.length === 0 || isDirty}
+            title={isDirty ? $_('common.saveBeforeDeleting') : $_('orderTracks.deleteHint')}
+          >
+            <Trash2 size={14} />
+            {$_('common.delete')}{deletable.length > 1 ? ` (${deletable.length})` : ''}
+          </button>
 
           <SaveButton
             {saveState}
@@ -384,14 +422,16 @@
             >
               {#each displayItems as item (item.id)}
                 {@const readOnly = isReadOnly(item)}
-                {@const isSelected = !readOnly && item.id === selectedItemId}
+                {@const isSelected = !readOnly && selection.has(item)}
+                <!-- svelte-ignore a11y_no_noninteractive_element_interactions (mouse row selection; focusin covers the keyboard) -->
                 <div
                   animate:flip={{ duration: FLIP_MS }}
                   class="grid items-center gap-1 rounded border px-1 py-0.5 {readOnly ? 'border-line2 opacity-80' : isSelected ? 'border-primary bg-accbg/40' : 'border-line2 hover:border-border'}"
                   style="{GRID_COLUMNS} {overlayOn ? overlayStyle(item, gameIds) : ''}"
                   role="listitem"
-                  onfocusincapture={() => { if (!readOnly) selectedItemId = item.id }}
-                  onpointerdown={() => { if (!readOnly) selectedItemId = item.id }}
+                  data-selected={isSelected}
+                  onfocusincapture={() => { if (!readOnly) selection.focus(item) }}
+                  onmousedown={(event) => { if (!readOnly) selection.click(event, item, editableItems) }}
                 >
                   <div class="flex items-center gap-1">
                     <span class="w-6 text-right text-[11px] tabular-nums text-muted-foreground">{dndItems.indexOf(item) + 1}</span>
@@ -424,15 +464,15 @@
                     </div>
 
                     {#if orderData.games.length > 0}
-                      <GameSelect bind:value={f.game} games={orderData.games} label={$_('orderTracks.colGame')} />
+                      <GameSelect value={f.game} games={orderData.games} label={$_('orderTracks.colGame')} onchange={(value) => setField(item, 'game', value)} />
                     {:else}
-                      <input type="text" class={inputClass} bind:value={f.game} aria-label={$_('orderTracks.colGame')} />
+                      <input type="text" class={inputClass} value={f.game} oninput={(e) => setField(item, 'game', e.currentTarget.value)} aria-label={$_('orderTracks.colGame')} />
                     {/if}
 
-                    <textarea class={textareaClass} bind:value={f.author} aria-label={$_('orderTracks.colAuthor')}></textarea>
-                    <textarea class={textareaClass} bind:value={f.copyright} aria-label={$_('orderTracks.colCopyright')}></textarea>
+                    <textarea class={textareaClass} value={f.author} oninput={(e) => setField(item, 'author', e.currentTarget.value)} aria-label={$_('orderTracks.colAuthor')}></textarea>
+                    <textarea class={textareaClass} value={f.copyright} oninput={(e) => setField(item, 'copyright', e.currentTarget.value)} aria-label={$_('orderTracks.colCopyright')}></textarea>
 
-                    <select class={inputClass} bind:value={f.record_type} aria-label={$_('orderTracks.colRecord')}>
+                    <select class={inputClass} value={f.record_type} onchange={(e) => setField(item, 'record_type', e.currentTarget.value)} aria-label={$_('orderTracks.colRecord')}>
                       {#each RECORD_OPTIONS as option}
                         <option value={option}>{recordLabel(option)}</option>
                       {/each}
@@ -465,9 +505,7 @@
                         class="h-4 w-4 accent-primary"
                         checked={inSoundtest(f)}
                         aria-label={$_('orderTracks.colInSoundtest')}
-                        onchange={(event) => {
-                          f.in_soundtest = event.currentTarget.checked ? 'True' : 'False'
-                        }}
+                        onchange={(event) => setField(item, 'in_soundtest', event.currentTarget.checked ? 'True' : 'False')}
                       />
                     </div>
                   {:else}
@@ -499,3 +537,24 @@
     </section>
   </div>
 </div>
+
+{#if confirmDelete}
+  <Modal maxWidth="440px">
+    <div class="flex flex-col gap-3 px-5 py-4">
+      <h3 class="text-[13.5px] font-semibold">{$_('orderTracks.deleteTitle', { values: { count: deletable.length } })}</h3>
+      <ul class="max-h-[200px] overflow-auto text-[12.5px]">
+        {#each deletable as item (item.id)}
+          <li class="truncate">{item.fields?.title || item.title} <span class="text-muted-foreground">({item.filename})</span></li>
+        {/each}
+      </ul>
+      <p class="text-[12px] text-muted-foreground">{$_('common.deletedDataNote')}</p>
+    </div>
+    {#snippet footer()}
+      <button onclick={() => (confirmDelete = false)} disabled={deleting} class="btn">{$_('common.cancel')}</button>
+      <button onclick={handleDelete} disabled={deleting} class="btn-danger">
+        <Trash2 size={14} />
+        {deleting ? $_('common.deleting') : $_('common.delete')}
+      </button>
+    {/snippet}
+  </Modal>
+{/if}

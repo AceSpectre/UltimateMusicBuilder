@@ -12,6 +12,7 @@
   import { modsStore } from '$lib/stores/mods.svelte'
   import { settingsStore } from '$lib/stores/settings.svelte'
   import { createSeriesLoader } from '$lib/series-loader'
+  import { createMultiSelect } from '$lib/multi-select.svelte'
   import { DB_INPUT, dbToGain, formatBankDb, formatDb, parseDb } from '$lib/volume'
   import ActionHeader from '$lib/components/ui/action-header.svelte'
   import EmptyState from '$lib/components/ui/empty-state.svelte'
@@ -36,6 +37,7 @@
   let seriesDb = $state(0)
   let baselineSeriesDb = $state(0)
   const seriesLoader = createSeriesLoader((v) => (loading = v))
+  const selection = createMultiSelect<VolumeRowItem>((r) => String(r.originalIndex))
   const thClass = 'px-3 py-2 kicker'
   const dbInputClass = 'field w-[88px] text-right tabular-nums text-[12px]'
 
@@ -80,6 +82,7 @@
   async function loadConfig(path: string | null, analyze = false) {
     stopPreview()
     bufferCache.clear()
+    selection.clear()
     if (!path) {
       data = null
       rows = []
@@ -136,9 +139,11 @@
     if (saveState === 'saved') saveState = 'idle'
   }
 
+  // An edit to a selected row applies to every selected row.
   function onTrackDbInput(row: VolumeRowItem, raw: string) {
     const next = parseDb(raw)
-    rows = rows.map((r) => (r.originalIndex === row.originalIndex ? { ...r, trackDb: next } : r))
+    const targets = new Set(selection.targets(rows, row).map((r) => r.originalIndex))
+    rows = rows.map((r) => (targets.has(r.originalIndex) ? { ...r, trackDb: next } : r))
     onBoostEdited()
   }
 
@@ -411,7 +416,13 @@
                 {#each rows as row (row.originalIndex)}
                   {@const isPlaying = playingIndex === row.originalIndex}
                   {@const isPreviewLoading = previewLoadingIndex === row.originalIndex}
-                  <tr class="border-t border-line2 transition-colors duration-100 hover:bg-accent">
+                  {@const isSelected = selection.has(row)}
+                  <tr
+                    class="border-t border-line2 transition-colors duration-100 {isSelected ? 'bg-accbg/40' : 'hover:bg-accent'}"
+                    data-selected={isSelected}
+                    onmousedown={(event) => selection.click(event, row, rows)}
+                    onfocusincapture={() => selection.focus(row)}
+                  >
                     <td class="w-full max-w-0 px-3 py-2">
                       <div class="flex min-w-0 flex-col">
                         <span class="truncate font-semibold">{row.title}</span>

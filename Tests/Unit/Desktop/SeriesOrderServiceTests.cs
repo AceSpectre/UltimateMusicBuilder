@@ -536,5 +536,53 @@ namespace Tests.Unit.Desktop
 
             Assert.Equal("bgm_gametitle_ playlists are reserved for the build.", error.Message);
         }
+
+        // ── Delete ───────────────────────────────────────────────────────────
+
+        private const string SeriesA = "[series]\nid = \"a\"\nname = \"A\"\n";
+
+        [Fact]
+        public void Delete_RemovesTheSeriesFromOrderAndPlaylists()
+        {
+            var a = WriteCustomSeries("a", SeriesA);
+            WriteCustomSeries("b", "[series]\nid = \"b\"\nname = \"B\"\n");
+            _service.Save(_modPath, Order("series:0", "series:1"));
+            DesktopWorkspace.WriteFile(_modPath, "playlists.toml",
+                "[[playlists]]\nid = \"bgm_a\"\nseries = [\"a\"]\n\n" +
+                "[[playlists]]\nid = \"bgmmix\"\nseries = [\"a\", \"b\"]\ntracks = [\n    { song = \"ui_bgm_x\", order = 0, incidence = 100 },\n]\n\n" +
+                "[[stages]]\nid = \"ui_stage_x\"\nplaylist = \"bgm_a\"\norder = 0\n\n" +
+                "[[stages]]\nid = \"ui_stage_y\"\nplaylist = \"bgmmix\"\norder = 0\n");
+
+            var data = _service.Delete(a);
+
+            Assert.False(Directory.Exists(a));
+            Assert.Equal(new[] { "b" }, data.Items.Select(i => i.SeriesId));
+            Assert.DoesNotContain("\"a\"", File.ReadAllText(Path.Combine(_modPath, "series-order.toml")));
+            var playlists = File.ReadAllText(Path.Combine(_modPath, "playlists.toml"));
+            Assert.DoesNotContain("bgm_a", playlists);
+            Assert.DoesNotContain("ui_stage_x", playlists);
+            Assert.DoesNotContain("ui_bgm_x", playlists);
+            Assert.Contains("id = \"bgmmix\"\nseries = [\"b\"]", playlists);
+            Assert.Contains("ui_stage_y", playlists);
+        }
+
+        [Fact]
+        public void Delete_MovesTheFolderToDeletedDataWhenEnabled()
+        {
+            _ws.Options.Sma5hMusic.MoveDeletedToDeletedData = true;
+            var a = WriteCustomSeries("a", SeriesA);
+
+            _service.Delete(a);
+
+            Assert.False(Directory.Exists(a));
+            Assert.Equal(DummyCsv, File.ReadAllText(Path.Combine(_ws.Root, "Mods", "DeletedData", "mymod", "a", "tracks.csv")));
+        }
+
+        [Fact]
+        public void Delete_RejectsAModFolder()
+        {
+            Assert.Throws<DesktopApiException>(() => _service.Delete(_modPath));
+            Assert.True(Directory.Exists(_modPath));
+        }
     }
 }

@@ -9,6 +9,8 @@ export const IPC = {
   RESET_ALL_VOLUMES: 'umb:reset-all-volumes',
   LOAD_TRACK_ORDER: 'umb:load-track-order',
   SAVE_TRACK_ORDER: 'umb:save-track-order',
+  DELETE_TRACKS: 'umb:delete-tracks',
+  DELETE_SERIES: 'umb:delete-series',
   SAVE_SONG_PRESETS: 'umb:save-song-presets',
   LOAD_SERIES_ORDER: 'umb:load-series-order',
   SAVE_SERIES_ORDER: 'umb:save-series-order',

@@ -50,6 +50,8 @@ export interface UmbApi {
   resetAllVolumes(): Promise<void>
   loadTrackOrder(seriesPath: string): Promise<TrackOrderData>
   saveTrackOrder(seriesPath: string, items: SaveTrackItem[]): Promise<TrackOrderData>
+  deleteTracks(seriesPath: string, filenames: string[]): Promise<TrackOrderData>
+  deleteSeries(seriesPath: string): Promise<SeriesOrderData>
   saveSongPresets(seriesPath: string, presets: SongPresets): Promise<TrackOrderData>
   loadSeriesOrder(modPath: string): Promise<SeriesOrderData>
   saveSeriesOrder(modPath: string, items: SaveSeriesItem[]): Promise<SeriesOrderData>

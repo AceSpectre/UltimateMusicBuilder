@@ -30,6 +30,7 @@ function settings(overrides: Partial<AppSettings> = {}): AppSettings {
     addModSongsToSmashBattle: true,
     smashBattleIncidence: 0,
     albumSelectionOnAllStages: true,
+    moveDeletedToDeletedData: false,
     ...overrides
   }
 }
@@ -62,6 +63,13 @@ describe('getAppSettings', () => {
 
     writeSettings(JSON.stringify({ Sma5hMusic: { AddModSongsToSmashBattle: false, SmashBattleIncidence: 40, EnableAlbumSelectionOnAllStages: false } }))
     expect(getAppSettings(ws.root)).toEqual(settings({ addModSongsToSmashBattle: false, smashBattleIncidence: 40, albumSelectionOnAllStages: false }))
+  })
+
+  it('reads the keep-deleted setting, off by default', () => {
+    writeSettings(JSON.stringify({ Sma5hMusic: {} }))
+    expect(getAppSettings(ws.root).moveDeletedToDeletedData).toBe(false)
+    writeSettings(JSON.stringify({ Sma5hMusic: { MoveDeletedToDeletedData: true } }))
+    expect(getAppSettings(ws.root).moveDeletedToDeletedData).toBe(true)
   })
 
   it('tolerates a UTF-8 BOM prefix', () => {
@@ -109,13 +117,14 @@ describe('saveAppSettings', () => {
   it('persists the global dB boost while preserving other keys', () => {
     writeSettings(JSON.stringify({ OutputPath: 'ArcOutput', Sma5hMusic: { Foo: 1 } }))
 
-    saveAppSettings(ws.root, settings({ globalVolumeDb: 3, applyVolumeToVanilla: true, smashBattleIncidence: 40, albumSelectionOnAllStages: false }))
+    saveAppSettings(ws.root, settings({ globalVolumeDb: 3, applyVolumeToVanilla: true, smashBattleIncidence: 40, albumSelectionOnAllStages: false, moveDeletedToDeletedData: true }))
 
     const raw = JSON.parse(readFileSync(join(SETTINGS_DIR(ws.root), 'appsettings.json'), 'utf8'))
     expect(raw.Sma5hMusic.GlobalVolumeDb).toBe(3)
     expect(raw.Sma5hMusic.ApplyVolumeToVanilla).toBe(true)
     expect(raw.Sma5hMusic.SmashBattleIncidence).toBe(40)
     expect(raw.Sma5hMusic.EnableAlbumSelectionOnAllStages).toBe(false)
+    expect(raw.Sma5hMusic.MoveDeletedToDeletedData).toBe(true)
     expect(raw.Sma5hMusic.Foo).toBe(1)
     expect(raw.OutputPath).toBe('ArcOutput')
     expect(getAppSettings(ws.root).globalVolumeDb).toBe(3)

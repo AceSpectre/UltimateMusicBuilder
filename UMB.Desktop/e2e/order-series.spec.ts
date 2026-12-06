@@ -224,3 +224,17 @@ test('UI: the last game of a custom series cannot be removed; leaving unsaved ch
   await expect(page.getByRole('heading', { name: 'Unsaved changes' })).toBeHidden()
   expect(readFileSync(join(modDir, 'gamma', 'series.toml'), 'utf8')).not.toContain('Gamma Renamed')
 })
+
+test('UI: deleting a series removes its folder and its place in the series order', async () => {
+  const page = await firstWindow(app)
+  await page.getByText('Manage Series').first().click()
+  await page.getByRole('button', { name: 'Reload series' }).click()
+  await page.getByText('Gamma').first().click()
+
+  await page.getByRole('button', { name: 'Delete series' }).click()
+  await page.locator('div.fixed.z-50').getByRole('button', { name: 'Delete', exact: true }).click()
+
+  await expect(page.getByText(/^Gamma/)).toHaveCount(0)
+  expect(existsSync(join(modDir, 'gamma'))).toBe(false)
+  expect(readFileSync(join(modDir, 'series-order.toml'), 'utf8')).not.toContain('gamma')
+})

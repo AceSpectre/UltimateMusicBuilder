@@ -1,7 +1,18 @@
 import { test, expect, type ElectronApplication } from '@playwright/test'
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { launchApp, firstWindow, closeApp, repoRoot, copyConfiguredSeries, hasGameResources, hasTool } from './e2e-utils'
+import {
+  launchApp,
+  firstWindow,
+  closeApp,
+  repoRoot,
+  copyConfiguredSeries,
+  createWorkspace,
+  seedTestDataMod,
+  hasGameResources,
+  hasTool,
+  type E2EWorkspace
+} from './e2e-utils'
 
 let app: ElectronApplication
 let series: { dir: string; cleanup(): void }
@@ -51,4 +62,33 @@ test('save writes the per-track dB boost into the tracks.csv volume_db column', 
   expect(volIdx).toBeGreaterThanOrEqual(0)
   expect(csv[1].split(',')[volIdx]).toBe('-6.0')
   expect(csv[2].split(',')[volIdx]).toBe('0')
+})
+
+test.describe('UI', () => {
+  let ws: E2EWorkspace
+  let uiApp: ElectronApplication
+
+  test.beforeAll(async () => {
+    test.skip(!hasTool('dotnet'), 'requires dotnet for the CLI daemon')
+    ws = createWorkspace()
+    seedTestDataMod(ws, 'test-mod')
+    uiApp = await launchApp(ws)
+  })
+  test.afterAll(async () => { await closeApp(uiApp); ws?.cleanup() })
+
+  test('editing the dB boost of a selected row sets every selected row', async () => {
+    const page = await firstWindow(uiApp)
+    await page.getByText('Config Volume').first().click()
+    await page.getByRole('button', { name: 'dev' }).first().click()
+
+    const rows = page.getByRole('row').filter({ has: page.getByRole('spinbutton') })
+    await rows.first().waitFor({ timeout: 30_000 })
+    await rows.nth(0).getByRole('cell').first().click()
+    await rows.nth(2).getByRole('cell').first().click({ modifiers: ['Shift'] })
+    await rows.nth(4).getByRole('cell').first().click({ modifiers: ['ControlOrMeta'] })
+
+    await rows.nth(1).getByRole('spinbutton').fill('-3')
+    for (const i of [0, 1, 2, 4]) await expect(rows.nth(i).getByRole('spinbutton')).toHaveValue('-3')
+    await expect(rows.nth(3).getByRole('spinbutton')).not.toHaveValue('-3')
+  })
 })

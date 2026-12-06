@@ -152,7 +152,7 @@ required (all present locally; **not** CI-portable — documented).
 | `build-differential.spec.ts` | 3 | new |
 | `baseline-compare.spec.ts` | — | self-test: mutate a byte → comparer reports mismatch (proves teeth) |
 
-Each action spec: IPC-driven data assertions + one command-palette/sidebar UI-click smoke proving the
+Each action spec: IPC-driven data assertions + one sidebar UI-click smoke proving the
 view wires up.
 
 ## Drive pattern

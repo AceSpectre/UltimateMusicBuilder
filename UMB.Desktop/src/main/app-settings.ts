@@ -10,7 +10,8 @@ const DEFAULTS: AppSettings = {
   applyVolumeToVanilla: false,
   addModSongsToSmashBattle: true,
   smashBattleIncidence: 0,
-  albumSelectionOnAllStages: true
+  albumSelectionOnAllStages: true,
+  moveDeletedToDeletedData: false
 }
 
 // AppSettings field -> appsettings.json Sma5hMusic key.
@@ -19,7 +20,8 @@ const KEYS: Record<keyof AppSettings, string> = {
   applyVolumeToVanilla: 'ApplyVolumeToVanilla',
   addModSongsToSmashBattle: 'AddModSongsToSmashBattle',
   smashBattleIncidence: 'SmashBattleIncidence',
-  albumSelectionOnAllStages: 'EnableAlbumSelectionOnAllStages'
+  albumSelectionOnAllStages: 'EnableAlbumSelectionOnAllStages',
+  moveDeletedToDeletedData: 'MoveDeletedToDeletedData'
 }
 
 const FIELDS = Object.keys(KEYS) as (keyof AppSettings)[]
