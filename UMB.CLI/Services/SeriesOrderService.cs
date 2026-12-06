@@ -281,7 +281,7 @@ namespace UMB.CLI.Services
             var order = SeriesToml.ReadIdList(SeriesOrderPath(modDir));
             if (order.Remove(seriesId))
                 WriteSeriesOrder(modDir, order);
-            PlaylistsToml.RemoveSeries(modDir, seriesId, _catalog.Get()?.Playlists.Select(p => p.Id).ToHashSet() ?? new HashSet<string>());
+            PlaylistsToml.RemoveSeries(modDir, seriesId, GamePlaylistIds());
             PlaylistsToml.PruneSongs(modDir, song => !songIds.Contains(song), apply: true);
 
             _logger.LogInformation("Deleted series {SeriesId} from {ModPath}.", seriesId, modDir);
@@ -382,8 +382,9 @@ namespace UMB.CLI.Services
 
         /// <summary>A series' playlist lives in playlists.toml, flagged with the series (see <see cref="PlaylistsToml.SetSeriesPlaylist"/>).</summary>
         private void SetSeriesPlaylist(string modPath, string seriesId, SeriesFields fields) =>
-            PlaylistsToml.SetSeriesPlaylist(modPath, seriesId, fields.SeriesPlaylist, fields.Name,
-                _catalog.Get()?.Playlists.Select(p => p.Id).ToHashSet() ?? new HashSet<string>());
+            PlaylistsToml.SetSeriesPlaylist(modPath, seriesId, fields.SeriesPlaylist, fields.Name, GamePlaylistIds());
+
+        private HashSet<string> GamePlaylistIds() => _catalog.Get()?.Playlists.Select(p => p.Id).ToHashSet() ?? new HashSet<string>();
 
         private static string SeriesOrderPath(string modPath) =>
             Path.Combine(modPath, MusicConstants.MusicModFiles.FOLDER_MOD_SERIES_ORDER_TOML_FILE);

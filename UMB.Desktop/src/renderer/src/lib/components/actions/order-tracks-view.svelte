@@ -16,7 +16,7 @@
   import { modsStore } from '$lib/stores/mods.svelte'
   import { guardLeave, trackUnsaved } from '$lib/stores/unsaved.svelte'
   import { logStore } from '$lib/stores/logs.svelte'
-  import Modal from '$lib/components/ui/modal.svelte'
+  import ConfirmDeleteModal from '$lib/components/ui/confirm-delete-modal.svelte'
   import { createSeriesSelection } from '$lib/series-selection.svelte'
   import { createMultiSelect } from '$lib/multi-select.svelte'
   import ActionHeader from '$lib/components/ui/action-header.svelte'
@@ -167,7 +167,7 @@
   // Rows that can be selected, in display order so Shift ranges follow what is on screen.
   const editableItems = $derived(displayItems.filter((item) => item.fields && !isReadOnly(item)))
   const selectedItems = $derived(selection.selected(editableItems))
-  const countLabel = $derived(selectedItems.length > 1 ? ` (${selectedItems.length})` : '')
+  const countLabel = (n: number) => (n > 1 ? ` (${n})` : '')
   // Vanilla rows only edit a game song, so only mod songs can be deleted.
   const deletable = $derived(selectedItems.filter((item) => !item.isVanilla && item.filename))
   let confirmDelete = $state(false)
@@ -333,13 +333,13 @@
             title={$_('orderTracks.fillDefaultsHint')}
           >
             <ListChecks size={14} />
-            {$_('orderTracks.fillDefaults')}{countLabel}
+            {$_('orderTracks.fillDefaults')}{countLabel(selectedItems.length)}
           </button>
 
           <DropdownMenu.Root>
             <DropdownMenu.Trigger class="btn" disabled={selectedItems.length === 0} title={$_('orderTracks.applyPresetHint')}>
               <Wand2 size={14} />
-              {$_('orderTracks.applyPreset')}{countLabel}
+              {$_('orderTracks.applyPreset')}{countLabel(selectedItems.length)}
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
               <DropdownMenu.Content align="end" sideOffset={4} class="shadow-overlay z-50 min-w-[160px] rounded border border-border bg-popover p-1 text-[12.5px]">
@@ -365,7 +365,7 @@
             title={isDirty ? $_('common.saveBeforeDeleting') : $_('orderTracks.deleteHint')}
           >
             <Trash2 size={14} />
-            {$_('common.delete')}{deletable.length > 1 ? ` (${deletable.length})` : ''}
+            {$_('common.delete')}{countLabel(deletable.length)}
           </button>
 
           <SaveButton
@@ -539,22 +539,16 @@
 </div>
 
 {#if confirmDelete}
-  <Modal maxWidth="440px">
-    <div class="flex flex-col gap-3 px-5 py-4">
-      <h3 class="text-[13.5px] font-semibold">{$_('orderTracks.deleteTitle', { values: { count: deletable.length } })}</h3>
-      <ul class="max-h-[200px] overflow-auto text-[12.5px]">
-        {#each deletable as item (item.id)}
-          <li class="truncate">{item.fields?.title || item.title} <span class="text-muted-foreground">({item.filename})</span></li>
-        {/each}
-      </ul>
-      <p class="text-[12px] text-muted-foreground">{$_('common.deletedDataNote')}</p>
-    </div>
-    {#snippet footer()}
-      <button onclick={() => (confirmDelete = false)} disabled={deleting} class="btn">{$_('common.cancel')}</button>
-      <button onclick={handleDelete} disabled={deleting} class="btn-danger">
-        <Trash2 size={14} />
-        {deleting ? $_('common.deleting') : $_('common.delete')}
-      </button>
-    {/snippet}
-  </Modal>
+  <ConfirmDeleteModal
+    title={$_('orderTracks.deleteTitle', { values: { count: deletable.length } })}
+    {deleting}
+    onConfirm={handleDelete}
+    onCancel={() => (confirmDelete = false)}
+  >
+    <ul class="max-h-[200px] overflow-auto text-[12.5px]">
+      {#each deletable as item (item.id)}
+        <li class="truncate">{item.fields?.title || item.title} <span class="text-muted-foreground">({item.filename})</span></li>
+      {/each}
+    </ul>
+  </ConfirmDeleteModal>
 {/if}

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using Sma5h.Mods.Music;
 using Sma5h.Mods.Music.Helpers;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -13,15 +14,13 @@ namespace UMB.CLI.Services
     /// </summary>
     public static class DeletedData
     {
-        public const string FolderName = "DeletedData";
-
         public static bool Keeps(IOptionsMonitor<Sma5hMusicOptions> config) => config.CurrentValue.Sma5hMusic.MoveDeletedToDeletedData;
 
         /// <summary>Where a path under the mods folder goes in DeletedData.</summary>
-        public static string PathFor(IOptionsMonitor<Sma5hMusicOptions> config, string path)
+        private static string PathFor(IOptionsMonitor<Sma5hMusicOptions> config, string path)
         {
             var modsFolder = Path.GetFullPath(config.CurrentValue.Sma5hMusic.ModPath);
-            return Path.Combine(Path.GetDirectoryName(modsFolder)!, FolderName, Path.GetRelativePath(ModPaths.Root(config), path));
+            return Path.Combine(Path.GetDirectoryName(modsFolder)!, "DeletedData", Path.GetRelativePath(ModPaths.Root(config), path));
         }
 
         /// <summary>Deletes a file or folder, or moves it to DeletedData (renamed when taken); returns where it went, or null.</summary>
@@ -47,7 +46,7 @@ namespace UMB.CLI.Services
         {
             var csvPath = Path.Combine(PathFor(config, seriesDir), MusicConstants.MusicModFiles.FOLDER_MOD_TRACKS_CSV_FILE);
             Directory.CreateDirectory(Path.GetDirectoryName(csvPath)!);
-            var (kept, keptHeaders) = File.Exists(csvPath) ? TracksCsv.Read(csvPath) : (new List<CsvRow>(), new string[0]);
+            var (kept, keptHeaders) = File.Exists(csvPath) ? TracksCsv.Read(csvPath) : (new List<CsvRow>(), Array.Empty<string>());
             TracksCsv.Write(csvPath, kept.Concat(rows), keptHeaders.Union(headers).ToList());
         }
 

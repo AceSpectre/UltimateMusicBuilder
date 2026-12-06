@@ -20,6 +20,7 @@
   import IconButton from '$lib/components/ui/icon-button.svelte'
   import SaveButton from '$lib/components/ui/save-button.svelte'
   import Modal from '$lib/components/ui/modal.svelte'
+  import ConfirmDeleteModal from '$lib/components/ui/confirm-delete-modal.svelte'
   import { modsStore } from '$lib/stores/mods.svelte'
   import { formatDb } from '$lib/volume'
   import type { ModInfo, SeriesOrderData, SeriesOrderItem } from '$lib/types/electron'
@@ -240,12 +241,11 @@
       baselineSnapshot = snapshot([...orderData.items, ...orderData.vanillaItems])
       selectedItemId = null
       if (modsStore.activeSeriesPath === path) modsStore.activeSeriesPath = null
-      confirmDelete = false
     } catch (error) {
       panelError = error instanceof Error ? error.message : String(error)
-      confirmDelete = false
     } finally {
       deleting = false
+      confirmDelete = false
     }
   }
 
@@ -755,18 +755,12 @@
 {/if}
 
 {#if confirmDelete && selectedItem}
-  <Modal maxWidth="440px">
-    <div class="flex flex-col gap-3 px-5 py-4">
-      <h3 class="text-[13.5px] font-semibold">{$_('orderSeries.deleteTitle', { values: { name: selectedItem.fields.name } })}</h3>
-      <p class="text-[12.5px]">{$_(selectedItem.isVanilla ? 'orderSeries.deleteVanillaBody' : 'orderSeries.deleteBody')}</p>
-      <p class="text-[12px] text-muted-foreground">{$_('common.deletedDataNote')}</p>
-    </div>
-    {#snippet footer()}
-      <button onclick={() => (confirmDelete = false)} disabled={deleting} class="btn">{$_('common.cancel')}</button>
-      <button onclick={handleDelete} disabled={deleting} class="btn-danger">
-        <Trash2 size={14} />
-        {deleting ? $_('common.deleting') : $_('common.delete')}
-      </button>
-    {/snippet}
-  </Modal>
+  <ConfirmDeleteModal
+    title={$_('orderSeries.deleteTitle', { values: { name: selectedItem.fields.name } })}
+    {deleting}
+    onConfirm={handleDelete}
+    onCancel={() => (confirmDelete = false)}
+  >
+    <p class="text-[12.5px]">{$_(selectedItem.isVanilla ? 'orderSeries.deleteVanillaBody' : 'orderSeries.deleteBody')}</p>
+  </ConfirmDeleteModal>
 {/if}
